@@ -1,7 +1,25 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Mail, ArrowRight } from "lucide-react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { Mail, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import "./DustAndGold.css";
 import otitoPhoto from "../../assets/otito.jpg"; // swap in your actual filename/extension
+
+// Book mockups. Place the six files in src/assets/book/ (adjust the path if needed).
+import book1 from "../../assets/book/OBDG001.jpg";
+import book2 from "../../assets/book/OBDG002.jpg";
+import book3 from "../../assets/book/OBDG003.jpg";
+import book4 from "../../assets/book/OBDG004.jpg";
+import book5 from "../../assets/book/OBDG005.jpg";
+import book6 from "../../assets/book/OBDG006.jpg";
+
+// Each image appears exactly once.
+const BOOK_SLIDES = [
+  { src: book2, alt: "On Becoming: Dust & Gold hardcover floating at an angle" },
+  { src: book1,  alt: "On Becoming: Dust & Gold standing upright, showing the spine" },
+  { src: book4, alt: "Front cover and back cover of the book side by side" },
+  { src: book3, alt: "Two copies of the book stacked, one face up and one face down" },
+  { src: book5, alt: "Front and back covers laid flat at an angle" },
+  { src: book6, alt: "The book lying flat, showing the title on the spine" },
+];
 
 function useReveal() {
   const ref = useRef(null);
@@ -66,120 +84,119 @@ function EmailForm({ dark = false }) {
   );
 }
 
-function BookFaceFront() {
-  return (
-    <div className="dg-book-face">
-      <div>
-        <p className="dg-book-kicker">ON BECOMING</p>
-        <h3 className="dg-book-title">
-          Dust <span>&amp;</span>
-          <br />
-          <span>Gold</span>
-        </h3>
-      </div>
-      <div className="dg-book-dot">
-        <i />
-      </div>
-      <div>
-        <p className="dg-book-sub">
-          A MEMOIR OF LOVE, LOSS,
-          <br />
-          HOPE AND THE HUMAN JOURNEY
-        </p>
-        <p className="dg-book-author">Otito Nosike</p>
-      </div>
-    </div>
-  );
-}
-
-function BookFaceBack() {
-  return (
-    <div className="dg-book-face">
-      <p className="dg-book-kicker">PRAISE FOR THE BOOK</p>
-      <p className="dg-book-back-quote">
-        &ldquo;A rare, unflinching meditation on what it costs to become yourself.&rdquo;
-      </p>
-      <div className="dg-book-dot">
-        <i />
-      </div>
-      <p className="dg-book-sub">ON BECOMING: DUST &amp; GOLD</p>
-    </div>
-  );
-}
-
-function BookCover() {
-  const slides = [BookFaceFront, BookFaceBack];
+function BookCarousel() {
+  const count = BOOK_SLIDES.length;
   const [index, setIndex] = useState(0);
-  const [dragX, setDragX] = useState(0);
+  const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const stageRef = useRef(null);
   const startX = useRef(0);
-  const widthRef = useRef(0);
+  const dx = useRef(0);
+  const moved = useRef(false);
 
+  const go = useCallback((i) => setIndex(((i % count) + count) % count), [count]);
+
+  // Autoplay: pauses on hover/drag and for people who prefer reduced motion.
   useEffect(() => {
-    if (dragging) return;
-    const t = setInterval(() => {
-      setIndex((i) => (i + 1) % slides.length);
-    }, 4000);
+    if (dragging || hovered) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % count), 5000);
     return () => clearInterval(t);
-  }, [dragging, slides.length]);
+  }, [dragging, hovered, count]);
 
-  const onDown = (clientX) => {
-    startX.current = clientX;
-    widthRef.current = stageRef.current ? stageRef.current.offsetWidth : 1;
+  const onDown = (e) => {
+    startX.current = e.clientX;
+    dx.current = 0;
+    moved.current = false;
     setDragging(true);
   };
-  const onMove = (clientX) => {
+  const onMove = (e) => {
     if (!dragging) return;
-    setDragX(clientX - startX.current);
+    dx.current = e.clientX - startX.current;
+    if (Math.abs(dx.current) > 8) moved.current = true;
   };
   const onUp = () => {
     if (!dragging) return;
-    const threshold = widthRef.current * 0.18;
-    if (dragX < -threshold && index < slides.length - 1) setIndex(index + 1);
-    else if (dragX > threshold && index > 0) setIndex(index - 1);
+    if (dx.current < -50) go(index + 1);
+    else if (dx.current > 50) go(index - 1);
     setDragging(false);
-    setDragX(0);
   };
 
-  // Live rotateY while dragging: a full-width drag previews a half flip,
-  // then snaps to a clean 0deg/180deg face on release.
-  const dragDeg = widthRef.current ? -(dragX / widthRef.current) * 180 : 0;
-  const rotation = index * 180 + dragDeg;
+  const onKey = (e) => {
+    if (e.key === "ArrowRight") go(index + 1);
+    if (e.key === "ArrowLeft") go(index - 1);
+  };
+
+  // Shortest circular distance from the active slide: ..., -2, -1, 0, 1, 2, ...
+  const offsetOf = (i) => {
+    let d = (i - index) % count;
+    if (d > count / 2) d -= count;
+    if (d < -count / 2) d += count;
+    return d;
+  };
 
   return (
-    <div className="dg-book-wrap">
-      <div className="dg-book" ref={stageRef}>
-        <div
-          className="dg-book-flip"
-          style={{
-            transform: `rotateY(${rotation}deg)`,
-            transition: dragging ? "none" : "transform 0.6s cubic-bezier(0.65, 0, 0.35, 1)",
-          }}
-          onPointerDown={(e) => onDown(e.clientX)}
-          onPointerMove={(e) => onMove(e.clientX)}
-          onPointerUp={onUp}
-          onPointerLeave={onUp}
-          onTouchStart={(e) => onDown(e.touches[0].clientX)}
-          onTouchMove={(e) => onMove(e.touches[0].clientX)}
-          onTouchEnd={onUp}
-        >
-          <div className="dg-book-face-pos front">
-            <div className="dg-book-bg" />
-            <BookFaceFront />
-            <div className="dg-book-edge" />
-          </div>
-          <div className="dg-book-face-pos back">
-            <div className="dg-book-bg" />
-            <BookFaceBack />
-            <div className="dg-book-edge" />
-          </div>
-        </div>
-        <div className="dg-book-indicators">
-          {slides.map((_, i) => (
-            <span key={i} className={`dg-book-indicator ${i === index ? "active" : ""}`} />
+    <div
+      className="dg-carousel"
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Book images"
+      tabIndex={0}
+      onKeyDown={onKey}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <div
+        className="dg-carousel-stage"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onPointerLeave={onUp}
+      >
+        {BOOK_SLIDES.map((s, i) => {
+          const d = offsetOf(i);
+          const pos = d === 0 ? "is-active" : d === -1 ? "is-prev" : d === 1 ? "is-next" : d < 0 ? "is-far-prev" : "is-far-next";
+          return (
+            <div
+              key={s.src}
+              className={`dg-carousel-slide ${pos}`}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${count}`}
+              aria-hidden={d !== 0}
+              onClick={() => {
+                if (d !== 0 && !moved.current) go(i);
+              }}
+            >
+              <img src={s.src} alt={s.alt} draggable={false} loading={i < 2 ? "eager" : "lazy"} />
+            </div>
+          );
+        })}
+
+        <button type="button" className="dg-carousel-arrow prev" onClick={() => go(index - 1)} aria-label="Previous image">
+          <ChevronLeft size={18} />
+        </button>
+        <button type="button" className="dg-carousel-arrow next" onClick={() => go(index + 1)} aria-label="Next image">
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      <div className="dg-carousel-bar">
+        <div className="dg-carousel-dots">
+          {BOOK_SLIDES.map((s, i) => (
+            <button
+              key={s.src}
+              type="button"
+              className={`dg-carousel-dot ${i === index ? "active" : ""}`}
+              onClick={() => go(i)}
+              aria-label={`Show image ${i + 1}: ${s.alt}`}
+              aria-current={i === index}
+            />
           ))}
         </div>
+        <p className="dg-carousel-count">
+          {String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+        </p>
       </div>
     </div>
   );
@@ -312,7 +329,7 @@ export default function DustAndGold() {
         </div>
 
         <div className={`dg-hero-art ${heroIn ? "in" : ""}`}>
-          <BookCover />
+          <BookCarousel />
         </div>
       </header>
 
