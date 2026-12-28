@@ -55,32 +55,76 @@ function Reveal({ children, className = "", delay = 0 }) {
   );
 }
 
-function EmailForm({ dark = false }) {
+function EmailForm({ dark = false, placement = "hero" }) {
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [company, setCompany] = useState(""); // honeypot, left empty by real users
+  const [status, setStatus] = useState("idle"); // idle | loading | success | error
+  const [message, setMessage] = useState("");
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (!email.includes("@")) return;
-    setSent(true);
+    if (status === "loading" || !email.includes("@")) return;
+
+    setStatus("loading");
+    setMessage("");
+
+    try {
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), company, placement }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+
+      setMessage(
+        data.pending
+          ? "Almost there — check your inbox to confirm your email."
+          : "You're on the list — thank you."
+      );
+      setStatus("success");
+    } catch (err) {
+      setMessage(err.message || "Something went wrong. Please try again.");
+      setStatus("error");
+    }
   };
 
-  if (sent) {
-    return <p className="dg-confirm">You're on the list — thank you.</p>;
+  if (status === "success") {
+    return <p className="dg-confirm">{message}</p>;
   }
 
   return (
-    <form onSubmit={submit} className={`dg-email-form ${dark ? "on-dark" : ""}`}>
-      <input
-        type="email"
-        required
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Your email address"
-        aria-label="Email address"
-      />
-      <button type="submit">I want to read it</button>
-    </form>
+    <>
+      <form onSubmit={submit} className={`dg-email-form ${dark ? "on-dark" : ""}`}>
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Your email address"
+          aria-label="Email address"
+          disabled={status === "loading"}
+        />
+        <input
+          type="text"
+          name="company"
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
+          className="dg-hp"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+        />
+        <button type="submit" disabled={status === "loading"}>
+          {status === "loading" ? "Joining…" : "I want to read it"}
+        </button>
+      </form>
+      {status === "error" && (
+        <p className={`dg-form-error ${dark ? "on-dark" : ""}`} role="alert">
+          {message}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -323,7 +367,7 @@ export default function DustAndGold() {
               exclusive excerpts and updates from the journey, and get early access to the first
               edition.
             </p>
-            <EmailForm />
+            <EmailForm placement="hero" />
             <p className="dg-microcopy">No spam. Ever. Unsubscribe anytime.</p>
           </div>
         </div>
@@ -430,7 +474,7 @@ export default function DustAndGold() {
         <Reveal>
           <h2 className="dg-h2">The story is becoming. Don't miss the beginning.</h2>
           <div className="dg-cta-form-wrap">
-            <EmailForm dark />
+            <EmailForm dark placement="footer-cta" />
           </div>
           <p className="dg-microcopy on-dark">No spam. Ever. Unsubscribe anytime.</p>
         </Reveal>

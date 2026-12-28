@@ -289,6 +289,39 @@
   padding-top: 4px;
 }
 
+/* ---------- Email form: loading, error, honeypot ---------- */
+
+/* Honeypot field. Needs the extra .dg-email-form prefix so it beats
+   the ".dg-email-form input" rule above. */
+.dg-email-form .dg-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dg-email-form input:disabled { opacity: 0.7; }
+.dg-email-form button:disabled,
+.dg-email-form button:disabled:hover {
+  background: var(--gold);
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.dg-form-error {
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #a33a2a;
+  margin: 10px 0 0;
+}
+.dg-form-error.on-dark { color: #f0b3a8; }
+
 /* ---------- Book image carousel (coverflow) ---------- */
 .dg-carousel {
   width: 100%;
